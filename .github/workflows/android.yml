@@ -13,27 +13,42 @@ jobs:
     - name: Checkout Repository
       uses: actions/checkout@v4
 
+    - name: Extract and Organize Project Files
+      run: |
+        # জিপ ফাইল আনজিপ করার জন্য টেম্প ডিরেক্টরি তৈরি
+        mkdir -p temp_extracted
+        find . -maxdepth 1 -name "*.zip" -exec unzip -q {} -d temp_extracted/ \;
+        
+        # জিপের ভেতরে যদি সাব-ফোল্ডার থাকে, সেটির ভেতরের ফাইলগুলো রুট ডিরেক্টরিতে মুভ করা
+        if [ -d "temp_extracted/app" ]; then
+          cp -r temp_extracted/* .
+        else
+          SUBDIR=$(find temp_extracted -mindepth 1 -maxdepth 1 -type d | head -n 1)
+          if [ -n "$SUBDIR" ]; then
+            cp -r "$SUBDIR"/* .
+          fi
+        fi
+        rm -rf temp_extracted
+
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
         java-version: '17'
         distribution: 'temurin'
+        cache: gradle
 
-    - name: Extract Zip and Setup Project
+    - name: Ensure Gradle Wrapper Exists
       run: |
-        # জিপ ফাইল আনজিপ করা
-        find . -name "*.zip" -exec unzip -o {} \;
-        
-        # যদি gradlew ফাইল মিসিং থাকে তবে GradleWrapper অটো-জেনারেট করা
-        gradle wrapper
+        if [ ! -f "gradlew" ]; then
+          gradle wrapper
+        fi
         chmod +x gradlew
-        find . -name "gradlew" -exec chmod +x {} \;
 
-    - name: Build APK with Gradle
+    - name: Build Debug APK
       run: |
-        ./gradlew assembleDebug --stacktrace
+        ./gradlew assembleDebug --no-daemon --stacktrace
 
-    - name: Upload Built APK
+    - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
         name: SMS-AutoSync-App
