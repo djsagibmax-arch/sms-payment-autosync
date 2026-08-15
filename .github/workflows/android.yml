@@ -10,29 +10,50 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-    - name: Set up JDK 21
-      uses: actions/setup-java@v4
-      with:
-        java-version: '21'
-        distribution: 'temurin'
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
 
-    - name: Extract and Setup Project
-      run: |
-        # জিপ ফাইল আনজিপ করা
-        unzip -o "*.zip" || true
+      - name: Extract Project Files if ZIP exists
+        run: |
+          if [ -f "sms-payment-autosync.zip" ]; then
+            unzip -o sms-payment-autosync.zip
+          fi
 
-        # প্রয়োজনীয় Gradle 9.3.1 ভার্সন সেটআপ করা
-        gradle wrapper --gradle-version 9.3.1
-        chmod +x gradlew
+      - name: Setup Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
-    - name: Build APK
-      run: ./gradlew assembleDebug --no-daemon
+      - name: Generate Keystore & Secrets
+        run: |
+          # 1. Generate debug.keystore from base64 or create a new one
+          if [ -f "debug.keystore.base64" ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          else
+            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
-    - name: Upload APK Artifact
-      uses: actions/upload-artifact@v4
-      with:
-        name: SMS-AutoSync-App
-        path: "**/build/outputs/apk/debug/*.apk"
+          # 2. Setup .env file
+          if [ -f ".env.example" ]; then
+            cp .env.example .env
+          else
+            touch .env
+          fi
+
+          gradle wrapper --gradle-version 9.3.1
+          chmod +x gradlew
+
+      - name: Build APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMS-Payment-AutoSync-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
