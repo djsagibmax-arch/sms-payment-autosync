@@ -10,16 +10,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout Code
+    - name: Checkout Repository
       uses: actions/checkout@v4
-
-    - name: Unzip File
-      run: |
-        if [ -f "sms-payment-autosync.zip" ]; then
-          unzip -o sms-payment-autosync.zip
-        else
-          echo "Zip file not found, skipping unzip"
-        fi
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
@@ -27,14 +19,22 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew || find . -name "gradlew" -exec chmod +x {} \;
+    - name: Extract Zip and Setup Project
+      run: |
+        # জিপ ফাইল আনজিপ করা
+        find . -name "*.zip" -exec unzip -o {} \;
+        
+        # যদি gradlew ফাইল মিসিং থাকে তবে GradleWrapper অটো-জেনারেট করা
+        gradle wrapper
+        chmod +x gradlew
+        find . -name "gradlew" -exec chmod +x {} \;
 
-    - name: Build APK
-      run: ./gradlew assembleDebug || ./gradlew :app:assembleDebug
+    - name: Build APK with Gradle
+      run: |
+        ./gradlew assembleDebug --stacktrace
 
-    - name: Upload APK
+    - name: Upload Built APK
       uses: actions/upload-artifact@v4
       with:
         name: SMS-AutoSync-App
-        path: app/build/outputs/apk/debug/*.apk
+        path: "**/build/outputs/apk/debug/*.apk"
